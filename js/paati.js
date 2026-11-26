@@ -7,7 +7,7 @@
       { t: 'Vaa kanna, utkaaru! Ammachi kitta jeyikka mudiyumaa nu paappom.', e: 'Come, sit! Let’s see if you can beat Ammachi.' },
       { t: 'Coffee kudichiyaa? Illana kai nadungum, seeds ellam keela vizhum.', e: 'Had your coffee? Otherwise your hands will shake.' },
       { t: '1950-la irundhu naan thothadhe illa. Summa solren… vaa aadalaam.', e: 'Haven’t lost since 1950. Just saying… let’s play.' },
-      { t: 'Phone-a keela vei, kanna. Idhu dhaan original video game.', e: 'Put the phone down. This is the original video game.' },
+      { t: 'Phone-a keela vei, kanna. Idhu dhaan original game.', e: 'Put the phone down. This is the original game.' },
     ],
     helloPaatiFirst: [
       { t: 'Indha thadava naan modhalla aaduren. Vayasukku oru mariyaadhai!', e: 'I go first this time. Respect your elders!' },

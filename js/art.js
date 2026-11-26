@@ -243,8 +243,7 @@
        <path d="M154 60 C170 64 188 78 196 104"/><path d="M156 66 C172 72 186 86 192 106"/><path d="M160 74 C174 80 184 92 188 104"/>
      </g>
      <path d="M150 57 C149 66 150 78 150 88" stroke="#C2271C" stroke-width="2.6" stroke-linecap="round"/>
-     <!-- vibhuti + kumkum -->
-     <path d="M136 97 C144 95 156 95 164 97 M138 100.5 C145 99 155 99 162 100.5" stroke="#F4EEE2" stroke-width="1.6" opacity=".8" fill="none" stroke-linecap="round"/>
+     <!-- kumkum -->
      <circle cx="150" cy="105" r="4.8" fill="#C2271C"/>
      <circle cx="148.8" cy="103.8" r="1.2" fill="#F07A5E" opacity=".8"/>
      <!-- brows -->
