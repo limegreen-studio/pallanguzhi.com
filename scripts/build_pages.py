@@ -15,7 +15,7 @@ SITE = "https://www.pallanguzhi.com"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TODAY = date.today().isoformat()
 PUBLISHED = "2026-10-27"
-AUTHOR = "Justin Benito"
+AUTHOR = "Lime Green Studios folks"
 CHROME = os.path.expanduser(
     "~/Library/Caches/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-mac-arm64/chrome-headless-shell")
 FONTS = ("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..900,100,1"
@@ -515,7 +515,7 @@ def build_article(p):
         {"@type": "Article", "headline": p["title"][:110], "description": p["description"],
          "inLanguage": p["lang"], "image": [SITE + og_path(p["slug"])],
          "datePublished": PUBLISHED, "dateModified": TODAY,
-         "author": {"@type": "Person", "name": AUTHOR, "url": "https://github.com/JustinBenito"},
+         "author": {"@type": "Person", "name": AUTHOR},
          "publisher": {"@type": "Organization", "name": "Pallanguzhi", "logo": {"@type": "ImageObject", "url": SITE + "/icon-512.png"}},
          "mainEntityOfPage": url(p["slug"]),
          "about": {"@type": "Game", "name": "Pallanguzhi", "alternateName": ALT_NAMES, "sameAs": "https://en.wikipedia.org/wiki/Pallanguzhi"}},
@@ -534,7 +534,7 @@ def build_article(p):
     <h1>{p['h1']}</h1>
     <div class="ta-sub"{' lang="en"' if p['lang'] == 'ta' else ' lang="ta"'}>{p['ta']}</div>
     <p class="lede">{p['lede']}</p>
-    <div class="meta"><span>By {AUTHOR}</span><span>Updated <time datetime="{TODAY}">{date.fromisoformat(TODAY).strftime('%d %b %Y')}</time></span><span>{max(2, round(words / 230))} min read</span></div>
+    <div class="meta"><span>By <a href="https://limegreen.studio" target="_blank" rel="noopener">Lime Green Studios</a> folks</span><span>Updated <time datetime="{TODAY}">{date.fromisoformat(TODAY).strftime('%d %b %Y')}</time></span><span>{max(2, round(words / 230))} min read</span></div>
     {body}
   </article>
   {related(p['slug'])}
