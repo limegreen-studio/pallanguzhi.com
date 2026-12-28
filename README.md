@@ -105,16 +105,53 @@ Before each release, raise `version` in `src-tauri/tauri.conf.json`. Android onl
 
 Don't re-run `init` without carrying these over.
 
-### Multiplayer in the app (not working yet)
+### Multiplayer in the app
 
-The app talks to the same Worker as the site, but two things on Cloudflare don't allow it yet:
+Turnstile won't run on the app's own hostnames (`tauri://localhost` on iOS, `http://tauri.localhost` on Android; error 110200). So the app gets each token from a page on the website:
 
-- **Server origins.** The live Worker answers 403 to `tauri://localhost` (iOS) and `http://tauri.localhost` (Android). `server/wrangler.jsonc` already lists both, but that change is not deployed.
-- **Turnstile.** The production widget refuses the app's hostname: error 110200 (domain not authorized), seen in the Android app. Adding the hostnames in the dashboard may fix Android, but it is unknown whether Turnstile accepts iOS's `tauri://` scheme. The alternative is a small HTTPS page on www.pallanguzhi.com that runs Turnstile and passes the token to the app.
+1. `mobile/mobile.js` loads `https://www.pallanguzhi.com/app-verify` (`app-verify.html`) in a hidden iframe and asks it for a token with `postMessage`.
+2. The page runs Turnstile with the site's normal key on the site's own hostname. It sends the token only to the two app origins, and only to the one that asked.
+3. The app passes the token to the Worker, which verifies it with `siteverify` as it does for the website. The Worker is unchanged.
+4. If Cloudflare wants a tap, the frame shows itself over the game until the challenge is done.
 
-Both are waiting on a backend decision. Until then the Multiplayer card in the app shows an error.
+Locks:
+
+- `vercel.json` sends `frame-ancestors tauri://localhost http://tauri.localhost` on `/app-verify`, so no other site can embed it.
+- The app listens only to `https://www.pallanguzhi.com`.
+- The app's CSP allows only that origin in `frame-src`.
+- `src-tauri/src/lib.rs` lets the web view load only the exact `/app-verify` URL from the site; everything else on the site opens in the browser.
+
+**Deploy order:** the website (with `app-verify.html` and the `vercel.json` header) must be live before an app build that uses multiplayer ships. The Worker's `ALLOWED_ORIGINS` already includes both app origins.
 
 Invite links made in the app point to `https://www.pallanguzhi.com/?room=CODE`, so they work whether or not the app is installed. They don't open the app yet (no deep links).
+
+### Testing multiplayer locally
+
+This tests the whole flow (app → verify page → token → Worker → room → website joins) with Cloudflare's test keys, before anything is deployed:
+
+```sh
+# 1. the Worker, checking tokens with Cloudflare's always-pass test secret
+(cd server && npx wrangler dev --port 8787 --var TURNSTILE_SECRET:1x0000000000000000000000000000000AA)
+# 2. the site, served like Vercel does (clean URLs and the /app-verify headers), on port 5174
+python3 scripts/serve_like_vercel.py . 5174
+# 3. a test build of the app pointed at both (never ship this one)
+PZ_TEST_API=http://localhost:8787 PZ_TEST_VERIFY=http://localhost:5174/app-verify \
+  npx tauri android build --debug --apk --target aarch64 --config src-tauri/tauri.local-test.conf.json
+adb reverse tcp:5174 tcp:5174 && adb reverse tcp:8787 tcp:8787   # Android: the phone's localhost → this Mac
+```
+
+- On localhost, the verify page uses Cloudflare's test keys: always pass by default, `?test=interactive` forces a tap, and `?test=block` always fails.
+- Afterwards, run `npm run mobile:web` without the variables so `mobile/dist` is a normal build again.
+
+### Guides inside the app
+
+"How to play", "Strategy", "History" and "தமிழில்", and the guide pages they link to, open in an in-app guide screen: an app bar with a back arrow, and the guide below.
+
+- `mobile/build.mjs` bundles the 7 guide pages from `scripts/build_pages.py`, plus `css/article.css` and `assets/img/`. It removes the site header, breadcrumb, footer, analytics and Google Fonts from the copies.
+- Links between guides stay in the app, and back steps through them (the ← arrow or Android back).
+- "Play" and "Tutorial" links close the guide and start the game. Only links to other websites open the browser.
+
+**CSP note:** Tauri normally adds nonces to `style-src`, which makes browsers ignore `'unsafe-inline'`. That silently blocked the game's inline styles in the app: the rules board's pits, the guide screen and the pasu burst. `tauri.conf.json` therefore sets `dangerousDisableAssetCspModification: ["style-src"]`. Scripts keep Tauri's nonce protection.
 
 ### Testing on devices
 
