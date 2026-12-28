@@ -4,3 +4,4 @@ scripts/.og.png
 __pycache__/
 .wrangler/
 .dev.vars
+mobile/dist/

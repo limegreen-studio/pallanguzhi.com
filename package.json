@@ -1,0 +1,23 @@
+{
+  "name": "pallanguzhi",
+  "private": true,
+  "type": "module",
+  "description": "Pallanguzhi: the website (plain HTML/CSS/JS, no build) and its Tauri 2 Android/iOS app.",
+  "scripts": {
+    "web": "python3 -m http.server 5173",
+    "mp": "npm --prefix server run dev",
+    "mp:test": "npm --prefix server test",
+    "mobile:web": "node mobile/build.mjs",
+    "tauri": "tauri",
+    "android:init": "tauri android init",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build",
+    "ios:init": "tauri ios init",
+    "ios:dev": "tauri ios dev",
+    "ios:build": "tauri ios build",
+    "icons": "tauri icon src-tauri/icons/app-icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the mustard in css/style.css, the page's own background, so launch → game has no flash -->
+    <color name="pz_mustard">#FFE7A33A</color>
+</resources>
