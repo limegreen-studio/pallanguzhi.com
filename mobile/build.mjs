@@ -3,10 +3,11 @@
  *   node mobile/build.mjs
  *
  * Copies only what the game screen needs (no articles, OG images, server or tooling), then
- * makes three app-only changes to the copied index.html:
+ * makes these app-only changes to the copied index.html:
  *   - Google Fonts → the bundled mobile/fonts, so the app looks right offline
  *   - drops Vercel Analytics (it only exists on the deployed site)
  *   - turns off pinch-zoom and loads mobile/mobile.js (Android back, external links)
+ *   - paints the page mustard before the stylesheet loads, so launch never flashes white
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -49,6 +50,8 @@ html = swap(html, 'content="width=device-width, initial-scale=1, viewport-fit=co
   'content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"', 'viewport meta');
 html = swap(html, '<link rel="manifest" href="/site.webmanifest" />', '', 'web manifest');
 html = swap(html, /<link rel="sitemap"[^>]*>\s*/, '', 'sitemap link');
+// mustard from the very first paint, before css/style.css has loaded (no white flash at launch)
+html = swap(html, '<meta charset="utf-8" />', '<meta charset="utf-8" />\n  <style>html, body { background: #E7A33A; }</style>', 'charset meta');
 html = swap(html, '<script src="js/game.js"></script>', '<script src="js/game.js"></script>\n  <script src="js/mobile.js"></script>', 'game.js script tag');
 writeFileSync(join(OUT, 'index.html'), html);
 

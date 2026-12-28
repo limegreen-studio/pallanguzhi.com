@@ -3,6 +3,8 @@ package studio.limegreen.pallanguzhi
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.webkit.WebView
+import androidx.core.content.ContextCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -26,5 +28,11 @@ class MainActivity : TauriActivity() {
       view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  // A WebView is white until the page draws its first frame, which flashed white between the splash
+  // screen and the game. Paint it the game's mustard instead, so launch → game is one colour.
+  override fun onWebViewCreate(webView: WebView) {
+    webView.setBackgroundColor(ContextCompat.getColor(this, R.color.pz_mustard))
   }
 }
