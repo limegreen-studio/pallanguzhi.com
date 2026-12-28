@@ -84,6 +84,19 @@ Tauri runs that script before every dev run and build. The website itself does n
 
 Debug APK for testing: `npx tauri android build --debug --apk --target aarch64`.
 
+**Release APK (to share or publish):** `npx tauri android build --apk --target aarch64` writes `src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`. It's signed when `src-tauri/gen/android/keystore.properties` exists (gitignored):
+
+```properties
+storeFile=/absolute/path/to/pallanguzhi-release.jks
+storePassword=…
+keyAlias=pallanguzhi
+keyPassword=…
+```
+
+Without that file, the release APK is unsigned and won't install. Every update must be signed with the **same key**, so back up the `.jks` and its password, and never commit them. To create a key: `keytool -genkeypair -keystore pallanguzhi-release.jks -storetype PKCS12 -alias pallanguzhi -keyalg RSA -keysize 4096 -validity 10000`.
+
+Before each release, raise `version` in `src-tauri/tauri.conf.json`. Android only installs an update over an older version.
+
 `src-tauri/gen/` is generated once by `tauri android init` / `tauri ios init` and is committed, because it holds native changes:
 
 - `MainActivity.kt` pads the web view clear of the system bars and camera cutout, because many Android WebViews report `env(safe-area-inset-*)` as 0
