@@ -7,7 +7,8 @@
  *   - Google Fonts → the bundled mobile/fonts, so the app looks right offline
  *   - drops Vercel Analytics (it only exists on the deployed site)
  *   - turns off pinch-zoom and loads mobile/mobile.js (Android back, external links)
- *   - paints the page mustard before the stylesheet loads, so launch never flashes white
+ *   - paints the page mustard before the stylesheet loads, and covers it with the launch icon until
+ *     the menu is fully drawn (mobile.js lifts it), so launch goes splash → finished menu
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -32,6 +33,7 @@ for (const rel of COPY) {
 }
 cpSync(join(ROOT, 'mobile', 'fonts'), join(OUT, 'fonts'), { recursive: true });
 cpSync(join(ROOT, 'mobile', 'mobile.js'), join(OUT, 'js', 'mobile.js'));
+cpSync(join(ROOT, 'mobile', 'boot-icon.png'), join(OUT, 'boot-icon.png'));
 
 // Each edit must match exactly once, so a change to index.html fails the build loudly
 // instead of shipping an app that silently loads fonts from the network.
@@ -51,7 +53,16 @@ html = swap(html, 'content="width=device-width, initial-scale=1, viewport-fit=co
 html = swap(html, '<link rel="manifest" href="/site.webmanifest" />', '', 'web manifest');
 html = swap(html, /<link rel="sitemap"[^>]*>\s*/, '', 'sitemap link');
 // mustard from the very first paint, before css/style.css has loaded (no white flash at launch)
-html = swap(html, '<meta charset="utf-8" />', '<meta charset="utf-8" />\n  <style>html, body { background: #E7A33A; }</style>', 'charset meta');
+html = swap(html, '<meta charset="utf-8" />', '<meta charset="utf-8" />\n  <style>html, body { background: #E7A33A; }'
+  // launch cover: the same icon, size and place as the iOS launch screen (and under Android's splash),
+  // until mobile.js sees the menu fully drawn. The page's first paint is a bare cream box otherwise.
+  + ' #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #E7A33A; }'
+  + ' #boot img { width: 160px; height: 160px; }'
+  // the menu's build-in animation (title, cards, options one by one) is the website's opening; in the
+  // app the native splash is, so the menu is already complete when the splash lifts
+  + ' #screen-title .t-badge, #screen-title .t-tagline, #screen-title .t-card, #screen-title .t-options,'
+  + ' #screen-title .t-links, #screen-title .t-credit { animation: none; }</style>', 'charset meta');
+html = swap(html, '<body data-seed="manjadi">', '<body data-seed="manjadi">\n  <div id="boot" aria-hidden="true"><img src="boot-icon.png" alt="" /></div>', 'body tag');
 html = swap(html, '<script src="js/game.js"></script>', '<script src="js/game.js"></script>\n  <script src="js/mobile.js"></script>', 'game.js script tag');
 writeFileSync(join(OUT, 'index.html'), html);
 

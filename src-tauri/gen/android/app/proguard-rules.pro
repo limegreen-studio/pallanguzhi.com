@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# MainActivity's "page is ready" bridge is called from JavaScript (mobile/mobile.js), so keep it.
+-keepclassmembers class studio.limegreen.pallanguzhi.MainActivity$ReadyBridge {
+  @android.webkit.JavascriptInterface public <methods>;
+}

@@ -7,6 +7,23 @@
  *  - Links: the site's guide pages and other websites open in the system browser,
  *    never inside the app's web view (src-tauri/src/lib.rs also blocks any that slip through).
  */
+/* ---------- launch: lift the cover once the menu is fully drawn ---------- */
+// The page paints before game.js has laid it out (a bare cream box), then fonts and pictures pop in.
+// mobile/build.mjs puts a cover over it that matches the iOS launch screen; Android keeps its own
+// splash up as well. Both come down together once fonts, pictures and layout are done (4 s at most).
+(function () {
+  const boot = document.getElementById('boot');
+  if (!boot) return;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const pictures = Array.from(document.images, (img) => (img.closest('#boot') ? null : img.decode().catch(() => {})));
+  const drawn = Promise.all([document.fonts.ready, ...pictures]).then(frame).then(frame);
+  Promise.race([drawn, new Promise((r) => setTimeout(r, 4000))]).then(async () => {
+    boot.remove();
+    await frame(); await frame(); // the menu is on screen before Android drops its splash
+    try { if (window.PallanguzhiNative) window.PallanguzhiNative.ready(); } catch (e) { /* not Android */ }
+  });
+})();
+
 (function () {
   const T = window.__TAURI__;
   if (window.isTauri !== true || !T) return; // opened as a plain page: behave exactly like the website
