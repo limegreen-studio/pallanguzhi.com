@@ -2,10 +2,12 @@
  * The game itself is unchanged: this drives its existing buttons from the outside and reads
  * PZ.ui.status() to know whether a game is in progress.
  *
- *  - Android back: closes the open sheet; in a game that's still going, asks before leaving it;
- *    otherwise goes back to the menu; on the menu, quits.
- *  - Links: the site's guide pages and other websites open in the system browser,
- *    never inside the app's web view (src-tauri/src/lib.rs also blocks any that slip through).
+ *  - Android back: steps back through the guide screen; closes the open sheet; in a game that's still
+ *    going, asks before leaving it; otherwise goes back to the menu; on the menu, quits.
+ *  - Guides: How to play, Strategy, History, தமிழில் (and the pages they link to) open in an in-app
+ *    guide screen with an app bar, from the copies bundled by mobile/build.mjs.
+ *  - Other websites open in the system browser, never inside the app's web view
+ *    (src-tauri/src/lib.rs also blocks any that slip through).
  *  - Multiplayer's Turnstile tokens come from the website's verify page in an iframe.
  */
 /* ---------- launch: lift the cover once the menu is fully drawn ---------- */
@@ -39,14 +41,105 @@
     T.core.invoke('plugin:opener|open_url', { url }).catch(() => {});
   }
 
+  // Where a link on the site leads, as the app sees it: one of the bundled guides (shown in the guide
+  // screen), the game itself (home / play / tutorial), or anywhere else (the system browser).
+  const GUIDES = {
+    '/how-to-play-pallanguzhi': 'How to play', '/pallanguzhi-strategy': 'Strategy', '/pallanguzhi-history': 'History',
+    '/pallanguzhi-board-and-seeds': 'Board & seeds', '/pallanguzhi-names-and-spellings': 'Names & spellings',
+    '/learn': 'All guides', '/ta/pallanguzhi': 'தமிழில்',
+  };
+  const SITE_HOSTS = ['www.pallanguzhi.com', 'pallanguzhi.com'];
+  function route(href, fromPath = '/') {
+    const url = new URL(href, SITE + fromPath);
+    if (!SITE_HOSTS.includes(url.hostname)) return { external: url.href };
+    const path = url.pathname.replace(/\.html$/, '').replace(/(.)\/$/, '$1');
+    if (path === '/') return { game: url.hash === '#play' ? 'play' : url.hash === '#learn' ? 'learn' : 'home' };
+    if (GUIDES[path]) return { guide: path, hash: url.hash };
+    return { external: url.href };
+  }
+  function follow(to) {
+    if (to.external) return openExternal(to.external);
+    if (to.guide) return openGuide(to.guide, to.hash);
+    closeGuide();
+    if (to.game === 'play') press('#screen-title [data-action="play"]');
+    else if (to.game === 'learn') press('#screen-title [data-action="learn"]');
+  }
+
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href]');
     if (!a) return;
     const href = a.getAttribute('href');
     if (href.startsWith('#')) return; // in-page routes like #play stay in the app
     e.preventDefault();
-    openExternal(href.startsWith('/') ? SITE + href : a.href);
+    follow(route(href));
   }, true);
+
+  /* ---------- guide screen: the site's guides inside the app ---------- */
+  // A full-screen page over the game with an app bar (back arrow + title). The guide itself is the
+  // bundled copy (mobile/build.mjs → guides/), in a same-origin frame so its styles can't touch the
+  // game's. Links inside it are routed like everywhere else; back steps through the guides read.
+  const guide = document.createElement('section');
+  guide.id = 'guide';
+  guide.hidden = true;
+  guide.setAttribute('aria-label', 'Guide');
+  guide.innerHTML = `<style>
+    #guide { position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column; background: #f3e6cc;
+      padding-bottom: env(safe-area-inset-bottom); transform: translateX(100%); transition: transform .26s cubic-bezier(.2, .9, .25, 1); }
+    #guide.on { transform: none; }
+    #guide .g-bar { flex: none; display: flex; align-items: center; gap: 4px; background: #e7a33a; border-bottom: 2px solid #1e1714;
+      padding: calc(env(safe-area-inset-top) + 6px) 14px 6px 4px; }
+    #guide .g-back { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; color: #1e1714; flex: none; }
+    #guide .g-back:active { background: rgba(30, 23, 20, .12); }
+    #guide .g-title { margin: 0; font: 650 21px/1.2 Fraunces, Arima, Georgia, serif; color: #1e1714; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #guide .g-frame { flex: 1; width: 100%; border: 0; background: #f3e6cc; }
+  </style>
+  <div class="g-bar">
+    <button class="g-back" aria-label="Back"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1 class="g-title"></h1>
+  </div>
+  <iframe class="g-frame" title="Guide"></iframe>`;
+  document.body.appendChild(guide);
+  const gFrame = $('.g-frame', guide), gTitle = $('.g-title', guide);
+  let guideStack = []; // paths of the guides opened, newest last
+  let closeT = 0;
+
+  function showGuidePage(path, hash) {
+    gTitle.textContent = GUIDES[path];
+    gFrame.src = '/guides' + path + '.html' + (hash || '');
+  }
+  function openGuide(path, hash) {
+    clearTimeout(closeT);
+    guideStack.push(path);
+    showGuidePage(path, hash);
+    if (guide.hidden) { guide.hidden = false; void guide.offsetWidth; guide.classList.add('on'); }
+  }
+  function closeGuide() {
+    if (guide.hidden) return;
+    guideStack = [];
+    guide.classList.remove('on');
+    closeT = setTimeout(() => { guide.hidden = true; gFrame.src = 'about:blank'; }, 280);
+  }
+  function guideBack() {
+    guideStack.pop();
+    if (!guideStack.length) return closeGuide();
+    showGuidePage(guideStack[guideStack.length - 1]);
+  }
+  $('.g-back', guide).addEventListener('click', () => { PZ.sfx.tap(); guideBack(); });
+
+  // each guide page that loads gets the same link routing as the game page
+  gFrame.addEventListener('load', () => {
+    let doc = null;
+    try { doc = gFrame.contentDocument; } catch (e) { /* not ours */ }
+    if (!doc || !guideStack.length) return;
+    doc.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href]');
+      if (!a) return;
+      const href = a.getAttribute('href');
+      if (href.startsWith('#')) return; // contents links scroll within the guide
+      e.preventDefault();
+      follow(route(href, guideStack[guideStack.length - 1]));
+    }, true);
+  });
 
   /* ---------- Turnstile tokens, via the website ---------- */
   // Turnstile won't run on the app's own hostname, so multiplayer asks the website's verify page for
@@ -149,6 +242,7 @@
 
   /* ---------- Android back ---------- */
   function back() {
+    if (!guide.hidden) return guideBack();
     if (visible(leave)) return closeLeave();
     if (visible($('#rules'))) return press('[data-action="close-rules"]');
     if (visible($('#mp'))) return press('#mp .sheet-close');

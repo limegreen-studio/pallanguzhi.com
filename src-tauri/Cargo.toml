@@ -1,6 +1,6 @@
 [package]
 name = "pallanguzhi"
-version = "1.0.3"
+version = "1.0.4"
 description = "Pallanguzhi: play the Tamil seed game against Sheila Ammachi"
 edition = "2021"
 publish = false
