@@ -961,7 +961,8 @@
       if (m.names) mpOppName(m.names[1 - m.seat]);
       if (!m.state) {
         if (m.kind === 'friend') {
-          $('.mp-url').value = `${location.origin}/?room=${MP.code}`;
+          // always the website, never the app's own origin, so the link works with or without the app
+          $('.mp-url').value = `${PZ.config.site}/?room=${encodeURIComponent(MP.code)}`;
           $('.mp-code b').textContent = MP.code;
           $('[data-action="mp-share"]').hidden = !navigator.share;
           mpView('link', 'Send this link to your friend. The game starts as soon as they open it.');
@@ -1429,6 +1430,16 @@
   fit();
   syncView(PZ.newState());
   renderAll();
+
+  // Read-only status for code outside this file (the app's back button, mobile/mobile.js).
+  // live: a game is in progress that leaving would abandon (or forfeit, in multiplayer).
+  PZ.ui = {
+    status: () => ({
+      mode: G.mode, // 'menu' | 'play' | 'tutorial'
+      live: G.mode === 'play' && !!G.state && !G.state.over && $('#end').hidden && !(MP && MP.over),
+      multiplayer: !!MP,
+    }),
+  };
 
   // deep links from the articles: /#play, /#learn, /#rules
   function route() {

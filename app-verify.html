@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Pallanguzhi · verification</title>
+  <style>html, body { margin: 0; background: transparent; overflow: hidden; } #widget { display: flex; justify-content: center; }</style>
+</head>
+<body>
+  <div id="widget"></div>
+  <script>
+  /* Turnstile for the Pallanguzhi apps.
+   *
+   * The apps are served from tauri://localhost (iOS) and http://tauri.localhost (Android), hostnames the
+   * Turnstile widget won't run on. So the app embeds this page (https://www.pallanguzhi.com/app-verify) in
+   * an iframe: the widget runs here, on the site's own hostname and with the site's key, and each token is
+   * handed to the app that asked. The Worker verifies it with siteverify exactly as it does for the website.
+   *
+   * Messages: app → page  { type: 'pz-token-request', id }
+   *           page → app  { type: 'pz-verify-ready' } | { type: 'pz-token', id, token }
+   *                       | { type: 'pz-token-error', id, code } | { type: 'pz-verify-show' | 'pz-verify-hide' }
+   * Only the two app origins are answered, and only ever by name (never '*'). vercel.json also sends
+   * frame-ancestors for this page, so no other site can embed it.
+   */
+  (function () {
+    var APPS = ['tauri://localhost', 'http://tauri.localhost'];
+    // Off the real domain (local testing only) use Cloudflare's test keys: always pass by default, or
+    // ?test=interactive (forces a tap) / ?test=block (always fails) to try those paths.
+    var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    var TEST_KEYS = { pass: '1x00000000000000000000AA', interactive: '3x00000000000000000000FF', block: '2x00000000000000000000AB' };
+    var SITEKEY = LOCAL ? TEST_KEYS[new URLSearchParams(location.search).get('test')] || TEST_KEYS.pass : '0x4AAAAAAGEyCljcvQ7P5r3R';
+    if (window.parent === window) return; // opened on its own: nothing to do
+    var box = document.getElementById('widget');
+    var api = null;
+
+    function loadApi() {
+      api = api || new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        s.onload = resolve;
+        s.onerror = function () { api = null; reject(new Error('load')); };
+        document.head.appendChild(s);
+      });
+      return api;
+    }
+
+    window.addEventListener('message', function (e) {
+      if (APPS.indexOf(e.origin) < 0 || e.source !== window.parent) return;
+      var m = e.data;
+      if (!m || m.type !== 'pz-token-request') return;
+      var reply = function (msg) { e.source.postMessage(msg, e.origin); };
+      loadApi().then(function () {
+        box.textContent = '';
+        var widget, done = false;
+        var finish = function (msg) {
+          if (done) return;
+          done = true;
+          try { window.turnstile.remove(widget); } catch (err) { /* already gone */ }
+          reply({ type: 'pz-verify-hide' });
+          reply(msg);
+        };
+        var fail = function (code) { finish({ type: 'pz-token-error', id: m.id, code: String(code || 'failed') }); return true; };
+        // a token works once, so every request gets a fresh widget; it only shows itself (and asks the
+        // app to show this frame) if Cloudflare wants the player to tap something
+        widget = window.turnstile.render(box, {
+          sitekey: SITEKEY,
+          appearance: 'interaction-only',
+          callback: function (token) { finish({ type: 'pz-token', id: m.id, token: token }); },
+          'error-callback': fail,
+          'expired-callback': function () { fail('expired'); },
+          'timeout-callback': function () { fail('timeout'); },
+          'before-interactive-callback': function () { reply({ type: 'pz-verify-show' }); },
+          'after-interactive-callback': function () { reply({ type: 'pz-verify-hide' }); },
+        });
+      }, function () { reply({ type: 'pz-token-error', id: m.id, code: 'load' }); });
+    });
+
+    // tell the app this page is listening; sent to each app origin by name, the others drop it
+    APPS.forEach(function (origin) { window.parent.postMessage({ type: 'pz-verify-ready' }, origin); });
+  })();
+  </script>
+</body>
+</html>

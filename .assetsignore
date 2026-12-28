@@ -4,3 +4,10 @@ scripts
 .vercelignore
 vercel.json
 .assetsignore
+src-tauri
+mobile
+node_modules
+package.json
+package-lock.json
+CLAUDE.md
+docs

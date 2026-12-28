@@ -1,0 +1,17 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Launch theme (androidx SplashScreen, all Android versions): the adaptive app icon on mustard.
+         MainActivity keeps it on screen until the game's first frame is fully drawn. -->
+    <style name="Theme.pallanguzhi.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/pz_mustard</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenIconBackgroundColor">#FFB4462B</item>
+        <item name="postSplashScreenTheme">@style/Theme.pallanguzhi</item>
+    </style>
+
+    <!-- Always light: the game is mustard and paper whatever the system theme is. -->
+    <style name="Theme.pallanguzhi" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pz_mustard</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+</resources>

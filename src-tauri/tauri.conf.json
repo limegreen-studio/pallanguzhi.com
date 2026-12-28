@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Pallanguzhi",
+  "version": "1.0.4",
+  "identifier": "studio.limegreen.pallanguzhi",
+  "build": {
+    "frontendDist": "../mobile/dist",
+    "beforeDevCommand": "npm run mobile:web",
+    "beforeBuildCommand": "npm run mobile:web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Pallanguzhi",
+        "backgroundColor": "#E7A33A"
+      }
+    ],
+    "security": {
+      "dangerousDisableAssetCspModification": ["style-src"],
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob:",
+        "font-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost https://pallanguzhi-mp.harshnpatel.workers.dev wss://pallanguzhi-mp.harshnpatel.workers.dev",
+        "frame-src": "'self' https://www.pallanguzhi.com"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "BoardGame",
+    "copyright": "Lime Green Studio",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "android": {
+      "minSdkVersion": 24
+    },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

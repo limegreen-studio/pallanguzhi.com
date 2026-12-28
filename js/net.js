@@ -2,22 +2,48 @@
 (function () {
   const PZ = (window.PZ = window.PZ || {});
 
-  // The deployed Worker, e.g. 'https://pallanguzhi-mp.<account>.workers.dev'.
-  // While this is empty the Multiplayer card stays "Coming soon" outside localhost.
-  const PROD = 'https://pallanguzhi-mp.harshnpatel.workers.dev';
-  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const base = LOCAL ? `http://${location.hostname}:8787` : PROD;
+  /* ---------- where the game runs, and what it talks to: the one place to change endpoints ---------- */
+  // 'app': the Tauri Android/iOS app. window.isTauri is what the official isTauri() reads; Tauri sets it
+  //   before any page script. The app is served from tauri://localhost (iOS) or http://tauri.localhost
+  //   (Android), so its hostname must never be taken for a dev machine: it always uses production.
+  // 'dev': the site served from localhost, talking to `wrangler dev` on :8787.
+  // 'web': the deployed site.
+  const ENV = window.isTauri === true ? 'app' : /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'dev' : 'web';
+  const SITE = 'https://www.pallanguzhi.com';
+  const API = 'https://pallanguzhi-mp.harshnpatel.workers.dev'; // the deployed Worker ('' = Multiplayer stays "Coming soon")
 
   // Cloudflare Turnstile sitekey: proves a person, not a script, is starting the game.
   // Empty = no check. On localhost, run `localStorage.setItem('pz-ts', '1')` to try it with
   // Cloudflare's always-pass test key (the Worker needs server/.dev.vars, see .dev.vars.example).
+  // The app uses the production key, which only works once its hostnames are allowed (README).
   const SITEKEY_PROD = '0x4AAAAAAGEyCljcvQ7P5r3R';
-  let SITEKEY = SITEKEY_PROD;
-  if (LOCAL) { try { SITEKEY = localStorage.getItem('pz-ts') ? '1x00000000000000000000AA' : ''; } catch (e) { SITEKEY = ''; } }
+  let devKey = '';
+  if (ENV === 'dev') { try { devKey = localStorage.getItem('pz-ts') ? '1x00000000000000000000AA' : ''; } catch (e) { /* private mode */ } }
+
+  // Test builds of the app only (mobile/build.mjs with PZ_TEST_API / PZ_TEST_VERIFY): point it at a local
+  // Worker and verify page. Never set on the website or in a normal app build.
+  const TEST = window.PZ_TEST || {};
+
+  const CONFIG = {
+    // verify: the website page that runs Turnstile for the app, which can't run it itself (mobile/mobile.js)
+    app: { api: TEST.api || API, site: SITE, sitekey: SITEKEY_PROD, verify: TEST.verify || SITE + '/app-verify' },
+    dev: { api: `http://${location.hostname}:8787`, site: location.origin, sitekey: devKey },
+    web: { api: API, site: location.origin, sitekey: SITEKEY_PROD },
+  }[ENV];
+  PZ.config = Object.freeze({ env: ENV, ...CONFIG });
+
+  const base = CONFIG.api;
+  const SITEKEY = CONFIG.sitekey;
 
   let widget = null;
+  // Where tokens come from. The website renders the widget itself; the app swaps in its own source
+  // (PZ.net.useTokenSource in mobile/mobile.js), because Turnstile won't run on the app's hostname.
+  let tokenSource = widgetToken;
   function token() {
     if (!SITEKEY) return Promise.resolve('');
+    return tokenSource();
+  }
+  function widgetToken() {
     widget = widget || new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -105,5 +131,5 @@
     return conn;
   }
 
-  PZ.net = { ready: !!base, create: () => post('/room'), match: () => post('/match'), open };
+  PZ.net = { ready: !!base, create: () => post('/room'), match: () => post('/match'), open, useTokenSource: (fn) => { tokenSource = fn; } };
 })();

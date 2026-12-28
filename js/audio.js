@@ -5,6 +5,7 @@
 
   function ensure() {
     if (!enabled) return null;
+    if (ctx && ctx.state === 'closed') ctx = null; // the system threw it away: build a fresh one
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -16,9 +17,25 @@
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    wake();
     return ctx;
   }
+
+  // Resume a context that is 'suspended' (background, autoplay rules) or 'interrupted' (iOS, after a
+  // call or Siri). Browsers only allow it reliably during a tap, so a refusal waits for the next one.
+  function wake() {
+    if (!ctx || !enabled || document.hidden || ctx.state === 'running' || ctx.state === 'closed') return;
+    ctx.resume().catch(() => {});
+  }
+
+  // Stop the audio clock while the page or app is in the background, and pick it back up on return.
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx || ctx.state === 'closed') return;
+    if (document.hidden) ctx.suspend().catch(() => {});
+    else wake();
+  });
+  // any tap is a valid moment to resume, even one that doesn't play a sound
+  document.addEventListener('pointerdown', wake, true);
 
   function env(g, t, a, peak, dec) {
     g.gain.setValueAtTime(0.0001, t);
@@ -148,6 +165,6 @@
     tok, scoop, bell, moo, jackpot, tap, fanfare,
     unlock: ensure,
     get enabled() { return enabled; },
-    set enabled(v) { enabled = v; if (!v && ctx) ctx.suspend(); if (v && ctx) ctx.resume(); },
+    set enabled(v) { enabled = v; if (!v && ctx && ctx.state !== 'closed') ctx.suspend().catch(() => {}); if (v) wake(); },
   };
 })();

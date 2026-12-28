@@ -13,7 +13,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }],
   "vars": {
     // Browser origins allowed to create rooms and open sockets. localhost is always allowed.
-    "ALLOWED_ORIGINS": "https://www.pallanguzhi.com,https://pallanguzhi.com"
+    // tauri://localhost is the iOS app, http://tauri.localhost the Android app.
+    "ALLOWED_ORIGINS": "https://www.pallanguzhi.com,https://pallanguzhi.com,tauri://localhost,http://tauri.localhost"
   },
   // Per-IP caps. Generous, because one mobile-carrier IP can be many real players.
   "ratelimits": [

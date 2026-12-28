@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Pallanguzhi apps: backend changes needed for multiplayer</title>
+<style>
+  @page { size: A4; margin: 15mm 16mm 15mm; }
+  :root { --ink: #1e1714; --muted: #6b5d53; --rust: #b4462b; --line: #e3d0aa; --paper: #fbf4e4; }
+  * { box-sizing: border-box; }
+  body { font: 10pt/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 20pt; line-height: 1.15; margin: 0 0 4pt; }
+  h2 { font-size: 13pt; margin: 15pt 0 5pt; padding-bottom: 3pt; border-bottom: 1.5pt solid var(--rust); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  code { font: 9pt/1.4 "SF Mono", Menlo, Consolas, monospace; background: #f4ece0; padding: 0 3pt; border-radius: 3pt; }
+  pre { font: 8.6pt/1.45 "SF Mono", Menlo, Consolas, monospace; background: #f6f0e6; border: 1px solid var(--line); border-radius: 5pt; padding: 7pt 9pt; margin: 4pt 0 9pt; white-space: pre-wrap; break-inside: avoid; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 10pt; font-size: 9.6pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 5pt 7pt; border-bottom: 1px solid var(--line); }
+  th { background: var(--paper); font-weight: 600; }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 12pt; }
+  .tldr { background: var(--paper); border-left: 3pt solid var(--rust); padding: 9pt 12pt; margin: 10pt 0 4pt; border-radius: 0 5pt 5pt 0; }
+  .tldr p:last-child, .tldr ul:last-child { margin-bottom: 0; }
+  .ask { border: 1.2pt solid var(--rust); border-radius: 6pt; padding: 8pt 12pt; margin: 8pt 0; break-inside: avoid; }
+  .ask h3 { margin-top: 0; color: var(--rust); }
+  .rec { display: inline-block; font-size: 8pt; font-weight: 700; letter-spacing: .4pt; text-transform: uppercase; color: #fff; background: var(--rust); padding: 1pt 5pt; border-radius: 3pt; margin-left: 4pt; vertical-align: 1pt; }
+  .ok { color: #2f6b45; font-weight: 600; }
+  .no { color: var(--rust); font-weight: 600; }
+  .small { font-size: 9pt; color: var(--muted); }
+  .option { margin-bottom: 6pt; }
+</style>
+</head>
+<body>
+
+<h1>Pallanguzhi apps: backend changes needed for multiplayer</h1>
+<div class="meta">For the backend lead · Prepared 24 Dec 2026 · Nothing described here has been deployed or changed on Cloudflare</div>
+
+<div class="tldr">
+  <p><strong>Summary.</strong> The Android and iOS apps (Tauri 2) are built and run the same game code as the website. Playing against Ammachi works. <strong>Multiplayer in the app is blocked</strong> by two checks on the Cloudflare side:</p>
+  <ol>
+    <li><strong>The Worker's origin allow-list</strong> rejects the apps' origins (HTTP 403). This is a one-line config change plus a deploy.</li>
+    <li><strong>The production Turnstile widget</strong> refuses to run inside the app (error <code>110200</code>, domain not authorized). This needs a decision; three options are in section 4.</li>
+  </ol>
+  <p>No client changes are needed for either. The app already sends the same requests as the website.</p>
+</div>
+
+<h2>1. What the app sends to the server</h2>
+<p>Same Worker, same endpoints and same Turnstile flow as the website:</p>
+<table>
+  <tr><th style="width:38%">Request</th><th>Notes</th></tr>
+  <tr><td><code>POST /room</code>, <code>POST /match</code></td><td>Body is the Turnstile token. The server checks it with <code>siteverify</code> when <code>TURNSTILE_SECRET</code> is set.</td></tr>
+  <tr><td><code>GET /room/:code/ws?pid=…&amp;name=…</code></td><td>WebSocket upgrade. Origin check, then the per-IP <code>JOIN_LIMIT</code>.</td></tr>
+  <tr><td>Host</td><td><code>https://pallanguzhi-mp.harshnpatel.workers.dev</code>. The app always uses production, never localhost.</td></tr>
+</table>
+
+<h3>Origins the apps send</h3>
+<p>Checked in Tauri 2.13's source (<code>protocol::origin</code>) and in the running apps (<code>location.origin</code>):</p>
+<table>
+  <tr><th style="width:22%">Platform</th><th style="width:34%">Origin header</th><th>Why</th></tr>
+  <tr><td>iOS</td><td><code>tauri://localhost</code></td><td>WKWebView serves the bundled files over a custom URL scheme.</td></tr>
+  <tr><td>Android</td><td><code>http://tauri.localhost</code></td><td>Tauri's default on Android (<code>useHttpsScheme: false</code>). If we ever set it to <code>true</code>, this becomes <code>https://tauri.localhost</code>.</td></tr>
+</table>
+
+<h2>2. Blocker 1: the Worker's origin allow-list</h2>
+<p><code>originAllowed()</code> in <code>server/src/index.js</code> accepts no Origin header (non-browser clients), localhost, and the comma-separated <code>ALLOWED_ORIGINS</code> var. The live Worker today:</p>
+<pre><code>$ W=https://pallanguzhi-mp.harshnpatel.workers.dev
+$ curl -H "Origin: http://tauri.localhost" $W/     → forbidden origin  [403]
+$ curl -H "Origin: tauri://localhost" $W/          → forbidden origin  [403]</code></pre>
+
+<div class="ask">
+  <h3>Change requested</h3>
+  <p>The change is already in the repo but <strong>not deployed</strong> (<code>server/wrangler.jsonc</code>):</p>
+<pre><code>"ALLOWED_ORIGINS": "https://www.pallanguzhi.com,https://pallanguzhi.com,
+                   <b>tauri://localhost,http://tauri.localhost</b>"</code></pre>
+  <p>The bold part is what's added; in the file it's all one line. Deploy: <code>npm --prefix server run deploy</code> (wrangler). Nothing else in the Worker changes.</p>
+</div>
+<p class="small"><strong>Security note:</strong> the origin check only stops other websites' pages from using our server through a visitor's browser. Any non-browser client can already send any Origin, or none. Adding the app origins doesn't weaken anything: Turnstile and the per-IP rate limits remain the abuse controls, as today.</p>
+
+<h2>3. Blocker 2: Turnstile inside the app</h2>
+<p>To check this on its own, I loaded Cloudflare's Turnstile script with the production sitekey (<code>0x4AAAAAAGEyCljcvQ7P5r3R</code>) inside the Android app and rendered the widget:</p>
+<table>
+  <tr><th style="width:42%">Test</th><th>Result</th></tr>
+  <tr><td>Production sitekey, Android app (<code>http://tauri.localhost</code>)</td><td><span class="no">error-callback 110200</span>: domain not authorized</td></tr>
+  <tr><td>Cloudflare's test sitekey <code>1x000…AA</code>, Android app</td><td><span class="ok">token issued</span>: the script, iframe and the app's security policy all work</td></tr>
+  <tr><td>Production sitekey, iOS app (<code>tauri://localhost</code>)</td><td>Not tested; probably the same 110200. It's also unknown whether Turnstile accepts a non-http(s) scheme at all.</td></tr>
+</table>
+<p>So the client is fine. The widget's hostname list is what refuses the app. Turnstile must stay on in the app; disabling it for the app is not an option.</p>
+
+<h2>4. Options for Turnstile</h2>
+
+<div class="option">
+<h3>Option A: add the app hostnames to the widget (dashboard only)</h3>
+<ul>
+  <li><strong>Change:</strong> Cloudflare dashboard → Turnstile → widget → Hostname management: add <code>tauri.localhost</code> (Android) and <code>localhost</code> (iOS).</li>
+  <li><strong>Pros:</strong> no code; quickest to try.</li>
+  <li><strong>Cons:</strong> fixes Android at best. iOS's <code>tauri://</code> scheme may still be refused. Allowing <code>localhost</code> on the production widget also means any page on anyone's localhost can get tokens for it. That's low risk, but it weakens the hostname restriction.</li>
+</ul>
+</div>
+
+<div class="option">
+<h3>Option B: HTTPS verification page on the website <span class="rec">Recommended to evaluate</span></h3>
+<ul>
+  <li><strong>Change:</strong> one static page, e.g. <code>https://www.pallanguzhi.com/app-verify.html</code>. The app embeds it in an iframe. The page runs Turnstile with the <em>existing</em> sitekey on an already-allowed hostname, then <code>postMessage</code>s the token to the app.</li>
+  <li><strong>Server:</strong> no change. The token is verified with <code>siteverify</code> as today, and its hostname is <code>www.pallanguzhi.com</code>.</li>
+  <li><strong>Hardening:</strong>
+    <ul>
+      <li>The page sends the token only to <code>tauri://localhost</code> and <code>http://tauri.localhost</code>, never to <code>*</code>.</li>
+      <li>It sends <code>Content-Security-Policy: frame-ancestors tauri://localhost http://tauri.localhost</code> (a Vercel header for that path), so other sites can't embed it.</li>
+      <li>The app accepts messages only from <code>https://www.pallanguzhi.com</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Pros:</strong> the same mechanism on iOS and Android; no new hostnames on the widget.</li>
+  <li><strong>Cons:</strong> a new public page to maintain. A third-party iframe inside WKWebView needs a check on a real iPhone. The website must be deployed before the app ships.</li>
+</ul>
+</div>
+
+<div class="option">
+<h3>Option C: a separate Turnstile widget for the apps</h3>
+<ul>
+  <li><strong>Change:</strong> a second widget whose hostnames are the app hosts, and a second secret in the Worker. The server picks the secret by request origin, or tries both.</li>
+  <li><strong>Pros:</strong> keeps the website widget's hostname list tight; app traffic shows separately in Turnstile analytics.</li>
+  <li><strong>Cons:</strong> a server code change and a second secret. It has the same iOS-scheme uncertainty as Option A.</li>
+</ul>
+</div>
+
+<p class="small"><strong>Optional hardening, whichever option is chosen:</strong> <code>human()</code> only checks <code>success</code> in the <code>siteverify</code> response. It could also check <code>hostname</code> against the expected list, so a token from another site using our key is refused.</p>
+
+<h2>5. Decisions needed from you</h2>
+<ol>
+  <li>Approve and deploy the <code>ALLOWED_ORIGINS</code> change (section 2).</li>
+  <li>Choose a Turnstile option (A, B or C). If B, I can build the page and the app side, test them locally with Cloudflare's test keys, and hand them over for review.</li>
+  <li>Whether to add the <code>siteverify</code> hostname check.</li>
+</ol>
+
+<h2>6. How to verify once deployed</h2>
+<ol>
+  <li><code>curl -H "Origin: http://tauri.localhost" https://pallanguzhi-mp.harshnpatel.workers.dev/</code> should return <code>pallanguzhi-mp ok</code> (200). The same applies to <code>tauri://localhost</code>.</li>
+  <li>In the Android app: Multiplayer → Invite a friend. A link <code>https://www.pallanguzhi.com/?room=XXXXX</code> appears.</li>
+  <li>Open that link on the website (or a second device) and play a full game across app ↔ web.</li>
+  <li>Repeat on an iPhone, which is where Turnstile is most likely to differ.</li>
+</ol>
+
+<h2>7. Later (not needed now)</h2>
+<p><strong>Deep links</strong>, so that invite links open the app when it's installed, are deliberately postponed. Invite links already work without the app because they open the website. When we want deep links, they need:</p>
+<ul>
+  <li><code>apple-app-site-association</code> and <code>/.well-known/assetlinks.json</code> on www.pallanguzhi.com</li>
+  <li>the Apple Team ID and the Android signing-key SHA-256 fingerprint</li>
+  <li><code>tauri-plugin-deep-link</code> in the app</li>
+</ul>
+<p>There's no server change.</p>
+
+</body>
+</html>
