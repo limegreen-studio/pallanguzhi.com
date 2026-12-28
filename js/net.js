@@ -2,18 +2,33 @@
 (function () {
   const PZ = (window.PZ = window.PZ || {});
 
-  // The deployed Worker, e.g. 'https://pallanguzhi-mp.<account>.workers.dev'.
-  // While this is empty the Multiplayer card stays "Coming soon" outside localhost.
-  const PROD = 'https://pallanguzhi-mp.harshnpatel.workers.dev';
-  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const base = LOCAL ? `http://${location.hostname}:8787` : PROD;
+  /* ---------- where the game runs, and what it talks to: the one place to change endpoints ---------- */
+  // 'app': the Tauri Android/iOS app. window.isTauri is what the official isTauri() reads; Tauri sets it
+  //   before any page script. The app is served from tauri://localhost (iOS) or http://tauri.localhost
+  //   (Android), so its hostname must never be taken for a dev machine: it always uses production.
+  // 'dev': the site served from localhost, talking to `wrangler dev` on :8787.
+  // 'web': the deployed site.
+  const ENV = window.isTauri === true ? 'app' : /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'dev' : 'web';
+  const SITE = 'https://www.pallanguzhi.com';
+  const API = 'https://pallanguzhi-mp.harshnpatel.workers.dev'; // the deployed Worker ('' = Multiplayer stays "Coming soon")
 
   // Cloudflare Turnstile sitekey: proves a person, not a script, is starting the game.
   // Empty = no check. On localhost, run `localStorage.setItem('pz-ts', '1')` to try it with
   // Cloudflare's always-pass test key (the Worker needs server/.dev.vars, see .dev.vars.example).
+  // The app uses the production key, which only works once its hostnames are allowed (README).
   const SITEKEY_PROD = '0x4AAAAAAGEyCljcvQ7P5r3R';
-  let SITEKEY = SITEKEY_PROD;
-  if (LOCAL) { try { SITEKEY = localStorage.getItem('pz-ts') ? '1x00000000000000000000AA' : ''; } catch (e) { SITEKEY = ''; } }
+  let devKey = '';
+  if (ENV === 'dev') { try { devKey = localStorage.getItem('pz-ts') ? '1x00000000000000000000AA' : ''; } catch (e) { /* private mode */ } }
+
+  const CONFIG = {
+    app: { api: API, site: SITE, sitekey: SITEKEY_PROD },
+    dev: { api: `http://${location.hostname}:8787`, site: location.origin, sitekey: devKey },
+    web: { api: API, site: location.origin, sitekey: SITEKEY_PROD },
+  }[ENV];
+  PZ.config = Object.freeze({ env: ENV, ...CONFIG });
+
+  const base = CONFIG.api;
+  const SITEKEY = CONFIG.sitekey;
 
   let widget = null;
   function token() {
