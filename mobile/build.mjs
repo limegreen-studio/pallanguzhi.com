@@ -64,6 +64,14 @@ html = swap(html, '<meta charset="utf-8" />', '<meta charset="utf-8" />\n  <styl
   + ' #screen-title .t-links, #screen-title .t-credit { animation: none; }</style>', 'charset meta');
 html = swap(html, '<body data-seed="manjadi">', '<body data-seed="manjadi">\n  <div id="boot" aria-hidden="true"><img src="boot-icon.png" alt="" /></div>', 'body tag');
 html = swap(html, '<script src="js/game.js"></script>', '<script src="js/game.js"></script>\n  <script src="js/mobile.js"></script>', 'game.js script tag');
+// Test builds only: PZ_TEST_API / PZ_TEST_VERIFY point the app at a local Worker and verify page
+// (README, "Testing multiplayer locally"). Normal builds never contain this.
+const test = { api: process.env.PZ_TEST_API, verify: process.env.PZ_TEST_VERIFY };
+if (test.api || test.verify) {
+  html = swap(html, '<script src="js/engine.js"></script>', `<script>window.PZ_TEST = ${JSON.stringify(test)};</script>\n  <script src="js/engine.js"></script>`, 'engine.js script tag');
+  console.warn(`mobile/build.mjs: TEST BUILD, multiplayer goes to ${JSON.stringify(test)}. Don't ship this.`);
+}
+
 writeFileSync(join(OUT, 'index.html'), html);
 
 console.log(`mobile/build.mjs: staged the game in ${OUT}`);

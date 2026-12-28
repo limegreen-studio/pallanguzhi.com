@@ -2,9 +2,22 @@
 use tauri::{plugin::Builder as PluginBuilder, Manager, Runtime, Url};
 use tauri_plugin_opener::OpenerExt;
 
-/// Frames the game may load inside the app besides its own pages: Cloudflare Turnstile
-/// (multiplayer's "are you a person" check). Keep in step with frame-src in tauri.conf.json.
+/// The website page that runs Turnstile for multiplayer, embedded in an iframe (mobile/mobile.js).
+/// Only this exact URL may load in the app: the rest of the site (the guide pages) opens in the
+/// browser. Keep in step with frame-src in tauri.conf.json.
+const VERIFY_URL: &str = "https://www.pallanguzhi.com/app-verify";
+
+/// Frames the verify page itself loads: the Turnstile widget.
 const EMBEDDED_HOSTS: &[&str] = &["challenges.cloudflare.com"];
+
+/// Is this the verify page? Exact match, ignoring only query and fragment. A test build may name a
+/// local copy at compile time (PZ_TEST_VERIFY, see README); normal builds can't load anything else.
+fn is_verify_page(url: &Url) -> bool {
+    let mut page = url.clone();
+    page.set_query(None);
+    page.set_fragment(None);
+    page.as_str() == VERIFY_URL || option_env!("PZ_TEST_VERIFY").is_some_and(|test| page.as_str() == test)
+}
 
 /// Is this the app's own page? iOS serves it from tauri://localhost, Android from
 /// http://tauri.localhost (the dev server is proxied through the same origins on mobile).
@@ -18,7 +31,7 @@ fn is_app_url(url: &Url) -> bool {
 fn navigation_guard<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     PluginBuilder::new("navigation-guard")
         .on_navigation(|webview, url| {
-            if is_app_url(url) || matches!(url.scheme(), "about" | "data" | "blob") {
+            if is_app_url(url) || is_verify_page(url) || matches!(url.scheme(), "about" | "data" | "blob") {
                 return true;
             }
             if matches!(url.host_str(), Some(h) if EMBEDDED_HOSTS.contains(&h)) {

@@ -6,6 +6,7 @@
  *    otherwise goes back to the menu; on the menu, quits.
  *  - Links: the site's guide pages and other websites open in the system browser,
  *    never inside the app's web view (src-tauri/src/lib.rs also blocks any that slip through).
+ *  - Multiplayer's Turnstile tokens come from the website's verify page in an iframe.
  */
 /* ---------- launch: lift the cover once the menu is fully drawn ---------- */
 // The page paints before game.js has laid it out (a bare cream box), then fonts and pictures pop in.
@@ -46,6 +47,63 @@
     e.preventDefault();
     openExternal(href.startsWith('/') ? SITE + href : a.href);
   }, true);
+
+  /* ---------- Turnstile tokens, via the website ---------- */
+  // Turnstile won't run on the app's own hostname, so multiplayer asks the website's verify page for
+  // each token: https://www.pallanguzhi.com/app-verify (app-verify.html), loaded in an iframe. Only that
+  // origin is listened to, and src-tauri/src/lib.rs lets the app's web view load only that exact URL.
+  const VERIFY = PZ.config.verify;
+  const VERIFY_ORIGIN = new URL(VERIFY).origin;
+  let frame = null, frameReady = null, onFrameReady = null, seq = 0;
+  const waiting = new Map(); // request id → { resolve, reject, timer }
+  const human = (why) => Object.assign(new Error('turnstile: ' + why), { status: 403 });
+
+  function dropFrame() {
+    if (frame) frame.remove();
+    frame = frameReady = onFrameReady = null;
+  }
+
+  function mountFrame() {
+    if (frameReady) return frameReady;
+    frameReady = new Promise((resolve, reject) => {
+      frame = document.createElement('iframe');
+      frame.src = VERIFY;
+      frame.title = 'Checking you are a person';
+      // rendered but invisible until Cloudflare wants a tap (pz-verify-show); outside the scaled stage
+      frame.style.cssText = 'position:fixed;left:50%;bottom:24%;width:300px;height:70px;margin-left:-150px;'
+        + 'border:0;z-index:2000;background:transparent;opacity:0;pointer-events:none;transition:opacity .2s';
+      const timer = setTimeout(() => { dropFrame(); reject(new Error('verify page did not load')); }, 15000);
+      onFrameReady = () => { clearTimeout(timer); resolve(); };
+      document.body.appendChild(frame);
+    });
+    return frameReady;
+  }
+
+  function settle(id, err, value) {
+    const w = waiting.get(id);
+    if (!w) return;
+    waiting.delete(id);
+    clearTimeout(w.timer);
+    if (frame) { frame.style.opacity = '0'; frame.style.pointerEvents = 'none'; }
+    if (err) w.reject(err); else w.resolve(value);
+  }
+
+  addEventListener('message', (e) => {
+    if (e.origin !== VERIFY_ORIGIN || !frame || e.source !== frame.contentWindow) return;
+    const m = e.data || {};
+    if (m.type === 'pz-verify-ready') { if (onFrameReady) onFrameReady(); }
+    else if (m.type === 'pz-token' && typeof m.token === 'string') settle(m.id, null, m.token);
+    else if (m.type === 'pz-token-error') settle(m.id, human(m.code));
+    else if (m.type === 'pz-verify-show') { frame.style.opacity = '1'; frame.style.pointerEvents = 'auto'; }
+    else if (m.type === 'pz-verify-hide') { frame.style.opacity = '0'; frame.style.pointerEvents = 'none'; }
+  });
+
+  PZ.net.useTokenSource(() => mountFrame().then(() => new Promise((resolve, reject) => {
+    const id = ++seq;
+    // a person may take a while to tap the challenge; past that, give up so the sheet can say so
+    waiting.set(id, { resolve, reject, timer: setTimeout(() => settle(id, human('timeout')), 90000) });
+    frame.contentWindow.postMessage({ type: 'pz-token-request', id }, VERIFY_ORIGIN);
+  })));
 
   /* ---------- "leave this game?" ---------- */
   // Built from the end-of-game sheet's styles, so it looks like the rest of the game.

@@ -20,8 +20,13 @@
   let devKey = '';
   if (ENV === 'dev') { try { devKey = localStorage.getItem('pz-ts') ? '1x00000000000000000000AA' : ''; } catch (e) { /* private mode */ } }
 
+  // Test builds of the app only (mobile/build.mjs with PZ_TEST_API / PZ_TEST_VERIFY): point it at a local
+  // Worker and verify page. Never set on the website or in a normal app build.
+  const TEST = window.PZ_TEST || {};
+
   const CONFIG = {
-    app: { api: API, site: SITE, sitekey: SITEKEY_PROD },
+    // verify: the website page that runs Turnstile for the app, which can't run it itself (mobile/mobile.js)
+    app: { api: TEST.api || API, site: SITE, sitekey: SITEKEY_PROD, verify: TEST.verify || SITE + '/app-verify' },
     dev: { api: `http://${location.hostname}:8787`, site: location.origin, sitekey: devKey },
     web: { api: API, site: location.origin, sitekey: SITEKEY_PROD },
   }[ENV];
@@ -31,8 +36,14 @@
   const SITEKEY = CONFIG.sitekey;
 
   let widget = null;
+  // Where tokens come from. The website renders the widget itself; the app swaps in its own source
+  // (PZ.net.useTokenSource in mobile/mobile.js), because Turnstile won't run on the app's hostname.
+  let tokenSource = widgetToken;
   function token() {
     if (!SITEKEY) return Promise.resolve('');
+    return tokenSource();
+  }
+  function widgetToken() {
     widget = widget || new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -120,5 +131,5 @@
     return conn;
   }
 
-  PZ.net = { ready: !!base, create: () => post('/room'), match: () => post('/match'), open };
+  PZ.net = { ready: !!base, create: () => post('/room'), match: () => post('/match'), open, useTokenSource: (fn) => { tokenSource = fn; } };
 })();
