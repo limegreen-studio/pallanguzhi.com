@@ -1,0 +1,77 @@
+/* Sheila Ammachi's birthday. Everything is scoped to body.bday, which js/birthday.js sets on the day. */
+.bd-bunting, .bd-balloons, .bd-cake, .bd-petals { position: absolute; pointer-events: none; }
+.bd-bunting svg, .bd-balloons svg, .bd-cake svg, .bd-card-balloons svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bd-b { animation: bdFloat 5s ease-in-out infinite; }
+@keyframes bdFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+.bd-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: bdFlame .9s ease-in-out infinite alternate; }
+@keyframes bdFlame { from { scale: 1 1; rotate: -2deg; } to { scale: .92 1.1; rotate: 3deg; } }
+.bd-petals { inset: 0; overflow: hidden; }
+.bd-petals i { position: absolute; top: -30px; width: 16px; height: 11px; border-radius: 50% 50% 50% 0; border: 1.2px solid rgba(30, 23, 20, .5); animation: bdFall linear both; }
+@keyframes bdFall { to { translate: var(--dx) 1640px; rotate: var(--rot); } }
+
+/* the cap pops out of the round portraits: circle plus a window above it */
+.bday .t-face, .bday .end-face { overflow: visible; }
+.bday .t-face svg { overflow: visible; clip-path: path('M0 50.5 A50.5 50.5 0 0 1 101 50.5 A50.5 50.5 0 0 1 0 50.5Z M20 -50 H74 V20 H20Z'); }
+.bday .end-face svg { overflow: visible; clip-path: path('M0 67 A67 67 0 0 1 134 67 A67 67 0 0 1 0 67Z M26 -60 H98 V26 H26Z'); }
+.bday .paati .fx-shock g path:first-child { display: none; }
+
+/* ---- title ---- */
+.bday #screen-title .bd-bunting { left: 20px; width: 1240px; top: 16px; }
+.bday #screen-title .bd-balloons { width: 150px; top: 92px; }
+.bday #screen-title .bd-balloons.left { left: 128px; }
+.bday #screen-title .bd-balloons.right { right: 128px; }
+.bd-card-balloons { display: none; }
+.bday .t-badge { top: 34px; }
+.bd-banner {
+  position: absolute; top: 210px; left: 50%; width: 560px; height: 58px; margin: 0 0 0 -280px;
+  filter: drop-shadow(0 3px 0 rgba(30, 23, 20, .9));
+  animation: fadeUp .8s .2s var(--ease-out) both;
+}
+.bd-banner svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bd-banner span {
+  position: absolute; left: 0; right: 0; top: 7px; text-align: center; white-space: nowrap;
+  font-family: var(--serif); font-weight: 700; font-size: 25px; line-height: 1.1; color: var(--ink);
+  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 48;
+}
+.bday .t-tagline { display: none; }
+body.bday:not(.portrait) .t-cards { top: 322px; }
+body.bday:not(.portrait) .t-options { top: 533px; }
+body.bday:not(.portrait) .t-links { top: 620px; }
+body.bday:not(.portrait) .t-credit { top: 653px; }
+
+/* ---- game ---- */
+.bday #screen-game .bd-bunting { left: 238px; width: 770px; top: 14px; }
+.bday #screen-game .bd-balloons { left: 74px; top: 104px; width: 150px; }
+.bday #screen-game .bd-cake { left: 1000px; top: 222px; width: 136px; }
+
+.bd-cake { padding: 0; background: none; pointer-events: auto; z-index: 3; }
+.bd-fav {
+  position: absolute; right: calc(50% + 34px); top: -2px; padding: 5px 13px 6px; white-space: nowrap;
+  background: var(--paper-l) var(--grain-paper); border: 2.5px solid var(--ink); border-radius: 14px 14px 3px 14px; box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--serif); font-weight: 700; font-size: 20px; line-height: 1.1; color: var(--ink); font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  opacity: 0; scale: .6; transform-origin: 100% 100%; pointer-events: none;
+  transition: opacity .15s, scale .3s var(--ease-spring);
+}
+.bd-cake.on .bd-fav, .bd-cake:focus-visible .bd-fav { opacity: 1; scale: 1; }
+.bd-cake:focus-visible { outline: 2px dashed var(--mustard-l); outline-offset: 4px; border-radius: 12px; }
+@media (hover: hover) { .bd-cake:hover .bd-fav { opacity: 1; scale: 1; } }
+
+/* ---- phones held upright ---- */
+.portrait.bday #screen-title > .bd-bunting { position: absolute; left: 10px; width: 1240px; top: 14px; }
+.portrait.bday #screen-title > .bd-petals { position: absolute; inset: 0; }
+.portrait.bday #screen-title > .bd-balloons { display: none; }
+.portrait.bday #screen-title > .bd-banner { width: 640px; height: 72px; margin: -30px 0 0; flex: none; }
+.portrait.bday .bd-banner span { font-size: 31px; top: 9px; }
+.portrait.bday .t-badge { margin-top: 26px; }
+.portrait .bd-card-balloons { display: block; position: absolute; width: 112px; top: -66px; z-index: 0; }
+.portrait .bd-card-balloons.l { left: 34px; }
+.portrait .bd-card-balloons.r { right: 34px; }
+.portrait.bday #screen-game .bd-bunting { left: 10px; top: 14px; }
+.portrait.bday #screen-game .bd-balloons { display: none; }
+/* on phones the cake stands on the table above the narration card, and shrinks if Ammachi has a lot to say */
+.portrait.bday #screen-game .bd-cake { order: 3; left: auto; top: auto; align-self: center; width: 230px; flex: 0 1 192px; min-height: 0; margin: auto 0 0; }
+.portrait .bd-cake svg { height: 100%; }
+.portrait.bday .narrate { margin-top: 14px; }
+
+.lite .bd-b, .lite .bd-flame { animation: none; }
+.portrait .bd-fav { font-size: 27px; right: calc(50% + 26px); top: 0; }
